@@ -1,0 +1,31 @@
+# Surcouche de developpement local.
+#
+#   docker compose -f compose-local.yml -f compose-local.override.yml up --build
+#
+# Deux usages :
+#  - decaler les ports quand une autre pile occupe deja 8000 ou 5173
+#  - rebrancher le segmenter, qui est defini dans docker/compose.yml
+#    mais absent de compose-local.yml
+
+services:
+  rest:
+    ports: !override
+      - "8010:8000"
+
+  web:
+    ports: !override
+      - "5174:5173"
+
+  # Le front cherche le segmenter sur http://localhost:7000 par defaut
+  # (voir app/src/components/viewers/capture.tsx), donc aucune variable
+  # d'environnement supplementaire n'est necessaire.
+  segmenter:
+    build:
+      context: ./segmenter
+      dockerfile: Dockerfile
+    container_name: onco_segmenter
+    ports:
+      - "7000:7000"
+    networks:
+      - onco_network
+    restart: unless-stopped

@@ -1,0 +1,25 @@
+# Normalisation des fins de ligne.
+# Sans ce fichier, git convertit les fins de ligne a la volee sous Windows
+# et le moindre aller-retour fait apparaitre des centaines de fichiers
+# « modifies » alors que rien n'a change. C'est exactement ce qui s'etait
+# produit : 83 fichiers sur 84 etaient du bruit.
+* text=auto eol=lf
+
+# Fichiers qui doivent rester en CRLF (scripts Windows)
+*.ps1   text eol=crlf
+*.bat   text eol=crlf
+*.cmd   text eol=crlf
+
+# Fichiers binaires : aucune conversion
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.ico   binary
+*.pdf   binary
+*.svs   binary
+*.tiff  binary
+*.tif   binary
+*.dcm   binary
+*.pth   binary
+*.pt    binary

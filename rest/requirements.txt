@@ -1,0 +1,21 @@
+# Versions epinglees le 4 decembre 2026, relevees dans le conteneur
+# oncocollab-oncovision-api alors qu il fonctionnait.
+# Sans epinglage, chaque reconstruction tire la derniere version du jour :
+# c est ainsi qu une montee de FastAPI avait casse le service segmenter.
+uvicorn==0.52.4
+fastapi==0.141.1
+cryptography==50.0.1
+python-dotenv==1.2.3
+s3fs==2026.7.0
+websockets==17.1
+python-multipart==0.0.32
+Pillow==12.3.0
+PyMongo==4.18.0
+pydicom==3.0.2
+numpy==2.5.3
+openslide-python==1.4.6
+openslide-bin==4.0.1.2
+tifffile==2026.8.23
+requests==2.34.2
+pyvips==3.2.0  # Install vips on system
+sqlmodel==0.0.42

@@ -1,0 +1,111 @@
+# OncoVision — paquet d'integration
+#
+# Lance OncoVision a partir d'images publiees, sans recuperer le code source.
+#   cp .env.example .env
+#   docker compose pull
+#   docker compose up -d
+#
+# Pour inclure la segmentation IA (lourde, plusieurs Go) :
+#   docker compose --profile segmenter up -d
+
+services:
+
+  minio:
+    image: minio/minio
+    container_name: oncovision_minio
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    command: server /data --console-address ":9001"
+    ports:
+      - "${MINIO_PORT}:9000"
+      - "${MINIO_CONSOLE_PORT}:9001"
+    volumes:
+      - oncovision_images:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+    networks:
+      - oncovision
+    restart: unless-stopped
+
+  mongodb:
+    image: mongo:8.2.1
+    container_name: oncovision_mongo
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD}
+      MONGO_INITDB_DATABASE: ${MONGO_INITDB_DATABASE}
+    volumes:
+      - oncovision_metadata:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    networks:
+      - oncovision
+    restart: unless-stopped
+
+  rest:
+    image: ${REGISTRY}/oncovision-rest:${IMAGE_TAG}
+    container_name: oncovision_rest
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT}
+      PORT: 8000
+      MONGO_HOST: ${MONGO_HOST}
+      MONGO_PORT: ${MONGO_PORT}
+      MONGO_USER: ${MONGO_INITDB_ROOT_USERNAME}
+      MONGO_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD}
+      MONGO_DATABASE: ${MONGO_INITDB_DATABASE}
+      S3_HOST: "${S3_HOST}"
+      S3_PORT: ${S3_PORT}
+      S3_USER: ${MINIO_ROOT_USER}
+      S3_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    ports:
+      - "${REST_PORT}:8000"
+    networks:
+      - oncovision
+    restart: unless-stopped
+
+  web:
+    image: ${REGISTRY}/oncovision-web:${IMAGE_TAG}
+    container_name: oncovision_web
+    environment:
+      API_URL: ${API_URL}
+    depends_on:
+      - rest
+    ports:
+      - "${WEB_PORT}:5173"
+    networks:
+      - oncovision
+    restart: unless-stopped
+
+  # Segmentation IA. Hors profil par defaut : l'image embarque PyTorch et pese
+  # plusieurs gigaoctets, et le reste d'OncoVision fonctionne sans elle.
+  segmenter:
+    image: ${REGISTRY}/oncovision-segmenter:${IMAGE_TAG}
+    container_name: oncovision_segmenter
+    profiles: ["segmenter"]
+    ports:
+      - "${SEGMENTER_PORT}:7000"
+    networks:
+      - oncovision
+    restart: unless-stopped
+
+volumes:
+  oncovision_images:
+  oncovision_metadata:
+
+networks:
+  oncovision:
+    name: oncovision

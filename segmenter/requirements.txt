@@ -1,0 +1,10 @@
+# Versions epinglees le 2 decembre 2026.
+# Sans epinglage, chaque reconstruction tirait la derniere version du jour :
+# c est ainsi que FastAPI 0.165 a casse le service en supprimant Query(enum=).
+fastapi==0.165.0
+uvicorn[standard]==0.55.0
+python-multipart==0.0.34
+torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+Pillow==13.0.0
+numpy==1.26.4
+instanseg-torch==0.1.2

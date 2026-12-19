@@ -1,0 +1,150 @@
+# Chaine de production OncoVision.
+#
+# Trois etages :
+#   1. verification  : le code se compile, la pile se valide
+#   2. images Docker : publiees sur GHCR, ce sont elles que tire integration/
+#   3. bibliotheque  : publiee sur GitHub Packages, uniquement sur un tag
+#
+# Porte depuis .gitea/workflows/build.yml, qui poussait vers un registre local.
+
+name: Build
+
+on:
+  push:
+    branches: [main, recette]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+
+  # ── 1. Verification ────────────────────────────────────────────────────────
+  verification:
+    name: Verification
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Valider les fichiers compose
+        run: |
+          cp .env.example .env
+          docker compose -f compose-local.yml config -q
+          echo "compose-local.yml : valide"
+          cd integration
+          cp .env.example .env
+          docker compose config -q
+          echo "integration/docker-compose.yml : valide"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Installer les dependances du front
+        run: npm ci
+        working-directory: app
+
+      - name: Compiler le front
+        run: npm run build
+        working-directory: app
+
+  # ── 2. Images Docker ───────────────────────────────────────────────────────
+  images:
+    name: Image ${{ matrix.nom }}
+    runs-on: ubuntu-latest
+    needs: verification
+    # Pas de publication depuis une pull request : le jeton y est en lecture seule
+    if: github.event_name == 'push'
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nom: rest
+            dossier: rest
+          - nom: web
+            dossier: app
+          - nom: segmenter
+            dossier: segmenter
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Connexion au registre
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Etiquettes de l'image
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ github.repository_owner }}/oncovision-${{ matrix.nom }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=ref,event=branch
+            type=semver,pattern={{version}}
+            type=sha,format=short
+
+      - name: Construire et publier
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.dossier }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.nom }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.nom }}
+
+  # ── 3. Bibliotheque React ──────────────────────────────────────────────────
+  # Uniquement sur un tag : on ne publie pas une version a chaque poussee.
+  bibliotheque:
+    name: Bibliotheque npm
+    runs-on: ubuntu-latest
+    needs: verification
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+          registry-url: https://npm.pkg.github.com
+          scope: "@${{ github.repository_owner }}"
+
+      - run: npm ci
+        working-directory: app
+
+      - name: Fixer le nom et la version depuis le tag
+        working-directory: app
+        run: |
+          npm pkg set name="@${{ github.repository_owner }}/oncovision"
+          npm pkg set version="${GITHUB_REF_NAME#v}"
+
+      - name: Construire la bibliotheque
+        run: npm run build:lib
+        working-directory: app
+
+      - name: Publier
+        run: npm publish
+        working-directory: app
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

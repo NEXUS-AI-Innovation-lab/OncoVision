@@ -1,0 +1,101 @@
+{
+  "appName": "OncoVision",
+  "description": "Collaboration temps reel sur imagerie : visualisation d images lourdes, annotation partagee, segmentation IA",
+  "mode": "external-service",
+  "gatewayUrl": "http://localhost:8000",
+  "publicBaseUrl": "http://localhost:8000",
+  "webUrl": "http://localhost:5173",
+  "auth": {
+    "enabled": false,
+    "note": "OncoVision ne gere pas l authentification. Placez-le derriere la votre : l identite de l auteur est fournie au handshake WebSocket."
+  },
+  "endpoints": {
+    "listImages": {
+      "method": "GET",
+      "path": "/viewer/images"
+    },
+    "uploadImage": {
+      "method": "POST",
+      "path": "/viewer/images/upload"
+    },
+    "imageInfo": {
+      "method": "GET",
+      "path": "/viewer/images/{imageId}/info"
+    },
+    "imageDeepZoom": {
+      "method": "GET",
+      "path": "/viewer/images/{imageId}.dzi"
+    },
+    "imagePreview": {
+      "method": "GET",
+      "path": "/viewer/images/{imageId}/preview"
+    },
+    "imageLevel": {
+      "method": "GET",
+      "path": "/viewer/images/{imageId}/level/{level}.webp"
+    },
+    "imageTile": {
+      "method": "GET",
+      "path": "/viewer/images/{imageId}/tile/{level}/{tx}_{ty}.webp"
+    },
+    "listRooms": {
+      "method": "GET",
+      "path": "/room/rooms"
+    },
+    "createRoom": {
+      "method": "POST",
+      "path": "/room/rooms"
+    },
+    "getRoom": {
+      "method": "GET",
+      "path": "/room/rooms/{roomId}"
+    },
+    "addImageToRoom": {
+      "method": "PATCH",
+      "path": "/room/rooms/{roomId}/images"
+    },
+    "collaboration": {
+      "protocol": "websocket",
+      "path": "/draw/join_draw"
+    },
+    "documentation": {
+      "method": "GET",
+      "path": "/docs",
+      "note": "servi uniquement si ENVIRONMENT=dev, sinon 404"
+    }
+  },
+  "features": {
+    "imageViewer": true,
+    "deepZoomTiling": true,
+    "collaborativeAnnotation": true,
+    "shapeMeasurements": true,
+    "undoRedoPerAuthor": true,
+    "aiSegmentation": "profil docker optionnel",
+    "volumetric3D": false
+  },
+  "supportedFormats": [
+    "svs",
+    "tiff",
+    "dicom"
+  ],
+  "shapes": [
+    "pencil",
+    "line",
+    "rectangle",
+    "circle",
+    "ellipse",
+    "polygon"
+  ],
+  "storage": {
+    "images": "minio",
+    "metadata": "mongodb"
+  },
+  "library": {
+    "package": "@nexus-ai-innovation-lab/oncovision",
+    "framework": "react",
+    "entryComponents": [
+      "RestProvider",
+      "RoomViewer"
+    ]
+  }
+}
